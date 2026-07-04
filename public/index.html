@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Open-Source Financial Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.plaid.com/link/v2/stable/link-initialize.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans text-slate-800">
+
+    <div class="max-w-3xl mx-auto pt-16 px-4 sm:px-6 lg:px-8 pb-16">
+        <div class="bg-white shadow-xl rounded-2xl p-8 border border-slate-100">
+            <h1 class="text-3xl font-bold text-slate-900 mb-2">My Financial Dashboard</h1>
+            <p class="text-slate-500 mb-8">Connect your bank to securely sync your transactions and investments.</p>
+
+            <div class="flex flex-col items-center justify-center p-8 bg-slate-50 rounded-xl border-2 border-dashed border-slate-200">
+                <button 
+                    id="connect-bank-btn" 
+                    disabled
+                    class="bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold py-3 px-6 rounded-lg transition-colors duration-200 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10.496 2.132a1 1 0 00-.992 0l-7 4A1 1 0 003 8v7a1 1 0 100 2h14a1 1 0 100-2V8a1 1 0 00.496-1.868l-7-4zM6 9a1 1 0 00-1 1v3a1 1 0 102 0v-3a1 1 0 11-2 0v-3zm5-1a1 1 0 012 0v3a1 1 0 11-2 0v-3zm5-1a1 1 0 00-1 1v3a1 1 0 102 0v-3a1 1 0 00-1-1z" clip-rule="evenodd" />
+                    </svg>
+                    Loading Plaid...
+                </button>
+            </div>
+
+            <div id="tab-navigation" class="mt-8 hidden border-b border-slate-200 mb-6">
+                <nav class="-mb-px flex space-x-8">
+                    <button onclick="switchTab('overview')" id="tab-overview" class="text-blue-600 border-blue-600 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Overview</button>
+                    <button onclick="switchTab('budget')" id="tab-budget" class="text-slate-500 border-transparent hover:text-slate-700 hover:border-slate-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Budget</button>
+                    <button onclick="switchTab('investments')" id="tab-investments" class="text-slate-500 border-transparent hover:text-slate-700 hover:border-slate-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Investments</button>
+                </nav>
+            </div>
+
+            <div id="view-overview" class="hidden space-y-8">
+                <div id="kpi-section">
+                    <h2 class="text-xl font-bold text-slate-900 mb-4">Financial Overview</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                            <p class="text-sm text-slate-500 font-medium">Total Net Worth</p>
+                            <h3 id="kpi-net-worth" class="text-3xl font-black text-slate-900 mt-1">$0.00</h3>
+                        </div>
+                        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                            <p class="text-sm text-slate-500 font-medium">Total Assets</p>
+                            <h3 id="kpi-assets" class="text-2xl font-bold text-slate-800 mt-1">$0.00</h3>
+                            <p class="text-xs text-slate-400 mt-2">Cash & Investments</p>
+                        </div>
+                        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                            <p class="text-sm text-slate-500 font-medium">Total Liabilities</p>
+                            <h3 id="kpi-liabilities" class="text-2xl font-bold text-slate-800 mt-1">$0.00</h3>
+                            <p class="text-xs text-slate-400 mt-2">Credit & Loans</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="accounts-section">
+                    <h2 class="text-xl font-bold text-slate-900 mb-4">Your Accounts</h2>
+                    <div id="accounts-list" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+                </div>
+
+                <div id="analytics-section" class="space-y-6">
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="text-lg font-bold text-slate-900 mb-4">Net Income Flow (Waterfall)</h3>
+                        <div class="relative h-64 w-full"><canvas id="waterfallChart"></canvas></div>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="text-lg font-bold text-slate-900 mb-4">Spending Trend</h3>
+                        <div class="relative h-64 w-full"><canvas id="spendingChart"></canvas></div>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+                        <h3 class="text-lg font-bold text-slate-900 mb-4">Detected Subscriptions & Bills</h3>
+                        <div id="subscriptions-list" class="divide-y divide-slate-100"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-budget" class="hidden space-y-6">
+                <h2 class="text-xl font-bold text-slate-900 mb-4">Monthly Budget Tracking</h2>
+                
+                <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm mb-6">
+                    <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-4">Set a New Target</h3>
+                    <form id="budget-form" class="flex flex-col sm:flex-row gap-4 items-end">
+                        <div class="flex-1 w-full">
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Category</label>
+                            <select id="budget-category" class="w-full border-slate-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border bg-white">
+                                <option value="FOOD_AND_DRINK">Food and Drink</option>
+                                <option value="TRANSPORTATION">Transportation</option>
+                                <option value="ENTERTAINMENT">Entertainment</option>
+                                <option value="PERSONAL_CARE">Personal Care</option>
+                                <option value="SHOPPING">Shopping</option>
+                                <option value="TRAVEL">Travel</option>
+                                <option value="GENERAL_SERVICES">General Services</option>
+                            </select>
+                        </div>
+                        <div class="flex-1 w-full">
+                            <label class="block text-sm font-medium text-slate-700 mb-1">Monthly Limit ($)</label>
+                            <input type="number" id="budget-limit" step="0.01" min="1" required class="w-full border-slate-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 p-2 border" placeholder="e.g. 500">
+                        </div>
+                        <button type="submit" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded-lg transition-colors shadow-sm">
+                            Save Budget
+                        </button>
+                    </form>
+                </div>
+                <div id="budget-list" class="grid grid-cols-1 gap-4"></div>
+            </div>
+
+            <div id="view-investments" class="hidden space-y-6">
+                <h2 class="text-xl font-bold text-slate-900 mb-4">Investment Portfolio</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="text-sm text-slate-500 font-medium">Total Invested (Cost)</p>
+                        <h3 id="inv-cost" class="text-2xl font-bold text-slate-800 mt-1">$0.00</h3>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="text-sm text-slate-500 font-medium">Current Value</p>
+                        <h3 id="inv-value" class="text-3xl font-black text-slate-900 mt-1">$0.00</h3>
+                    </div>
+                    <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="text-sm text-slate-500 font-medium">Total Return</p>
+                        <h3 id="inv-return" class="text-2xl font-bold mt-1">$0.00</h3>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200">
+                            <thead class="bg-slate-50">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium text-slate-500 uppercase tracking-wider">Asset</th>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">Qty</th>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">Price</th>
+                                    <th class="px-6 py-3 text-right text-xs font-medium text-slate-500 uppercase tracking-wider">Total Value</th>
+                                </tr>
+                            </thead>
+                            <tbody id="holdings-list" class="bg-white divide-y divide-slate-200">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-8">
+                <h3 class="text-sm font-semibold text-slate-700 uppercase tracking-wider mb-3">System Logs</h3>
+                <div id="status-logs" class="bg-slate-900 rounded-lg p-4 font-mono text-sm text-green-400 h-48 overflow-y-auto space-y-2">
+                    <div>> Waiting for backend connection...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Update to handle dynamic hosting routes automatically
+        const BACKEND_URL = window.location.origin;
+        let linkHandler = null;
+        let chartInstance = null;
+        let waterfallInstance = null;
+        let cachedTransactions = []; 
+
+        function logStatus(message, isError = false) {
+            const logsDiv = document.getElementById('status-logs');
+            const logEntry = document.createElement('div');
+            logEntry.className = isError ? 'text-red-400' : 'text-green-400';
+            logEntry.textContent = `[${new Date().toLocaleTimeString()}] > ${message}`;
+            logsDiv.appendChild(logEntry);
+            logsDiv.scrollTop = logsDiv.scrollHeight; 
+        }
+
+        function switchTab(tabId) {
+            document.getElementById('view-overview').classList.add('hidden');
+            document.getElementById('view-budget').classList.add('hidden');
+            document.getElementById('view-investments').classList.add('hidden');
+            
+            const allTabs = ['tab-overview', 'tab-budget', 'tab-investments'];
+            allTabs.forEach(id => {
+                const el = document.getElementById(id);
+                el.classList.remove('text-blue-600', 'border-blue-600');
+                el.classList.add('text-slate-500', 'border-transparent');
+            });
+
+            document.getElementById(`view-${tabId}`).classList.remove('hidden');
+            const activeTab = document.getElementById(`tab-${tabId}`);
+            activeTab.classList.remove('text-slate-500', 'border-transparent');
+            activeTab.classList.add('text-blue-600', 'border-blue-600');
+        }
+
+        async function fetchLinkToken() {
+            try {
+                logStatus('Requesting upgraded link_token (transactions + investments)...');
+                const response = await fetch(`${BACKEND_URL}/api/create_link_token`, { method: 'POST' });
+                if (!response.ok) throw new Error('Failed link_token');
+                const data = await response.json();
+                return data.link_token;
+            } catch (error) {
+                logStatus(`Error: ${error.message}`, true);
+                return null;
+            }
+        }
+
+        async function initializePlaid() {
+            const linkToken = await fetchLinkToken();
+            if (!linkToken) return;
+
+            linkHandler = Plaid.create({
+                token: linkToken,
+                onSuccess: async function(public_token, metadata) {
+                    await exchangePublicToken(public_token);
+                },
+                onExit: function(err, metadata) {
+                    if (err) logStatus(`Plaid Error: ${err.error_message}`, true);
+                },
+            });
+
+            const btn = document.getElementById('connect-bank-btn');
+            btn.innerHTML = 'Connect a Bank Account';
+            btn.disabled = false;
+            btn.onclick = () => linkHandler.open();
+        }
+
+        async function exchangePublicToken(publicToken) {
+            try {
+                logStatus('Exchanging public_token...');
+                const response = await fetch(`${BACKEND_URL}/api/set_access_token`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ public_token: publicToken })
+                });
+
+                if (!response.ok) throw new Error('Token exchange failed');
+                
+                logStatus('🎉 Token Exchanged!');
+                const btn = document.getElementById('connect-bank-btn');
+                btn.innerHTML = 'Bank Connected';
+                btn.disabled = true;
+                
+                document.getElementById('tab-navigation').classList.remove('hidden');
+                document.getElementById('view-overview').classList.remove('hidden');
+                
+                fetchAccounts();
+                fetchTransactions();
+                fetchInvestments();
+                
+            } catch (error) {
+                logStatus(`Error: ${error.message}`, true);
+            }
+        }
+
+        async function fetchAccounts() {
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/accounts`);
+                const accounts = await response.json();
+                const list = document.getElementById('accounts-list');
+                list.innerHTML = ''; 
+                let totalAssets = 0; let totalLiabilities = 0;
+
+                accounts.forEach(acc => {
+                    const balance = acc.balances.current;
+                    const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+                    if (acc.type === 'depository' || acc.type === 'investment') totalAssets += balance;
+                    else if (acc.type === 'credit' || acc.type === 'loan') totalLiabilities += balance;
+
+                    const card = document.createElement('div');
+                    card.className = 'bg-white p-4 rounded-xl border border-slate-200 shadow-sm';
+                    card.innerHTML = `<p class="text-xs text-slate-500 font-semibold uppercase mb-1">${acc.name}</p><p class="text-2xl font-black text-slate-900">${formatter.format(balance)}</p>`;
+                    list.appendChild(card);
+                });
+
+                const kpiFormatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+                document.getElementById('kpi-assets').innerText = kpiFormatter.format(totalAssets);
+                document.getElementById('kpi-liabilities').innerText = kpiFormatter.format(totalLiabilities);
+                document.getElementById('kpi-net-worth').innerText = kpiFormatter.format(totalAssets - totalLiabilities);
+            } catch (error) {
+                logStatus(`Error fetching accounts: ${error.message}`, true);
+            }
+        }
+
+        async function fetchTransactions() {
+            try {
+                logStatus('Fetching transactions...');
+                const response = await fetch(`${BACKEND_URL}/api/transactions`);
+                cachedTransactions = await response.json();
+                
+                buildSpendingChart(cachedTransactions);
+                buildWaterfallChart(cachedTransactions);
+                findSubscriptions(cachedTransactions);
+                fetchAndRenderBudgets(cachedTransactions);
+                
+            } catch (error) {
+                logStatus(`Error fetching transactions: ${error.message}`, true);
+            }
+        }
+
+        async function fetchInvestments() {
+            try {
+                logStatus('Fetching investment holdings...');
+                const response = await fetch(`${BACKEND_URL}/api/investments`);
+                const data = await response.json();
+
+                const holdings = data.holdings || [];
+                const securities = data.securities || [];
+
+                const securityMap = {};
+                securities.forEach(s => securityMap[s.security_id] = s);
+
+                const list = document.getElementById('holdings-list');
+                list.innerHTML = '';
+
+                let totalCost = 0;
+                let totalValue = 0;
+                const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+                holdings.forEach(h => {
+                    const security = securityMap[h.security_id];
+                    const symbol = security ? (security.ticker_symbol || 'N/A') : 'N/A';
+                    const name = security ? security.name : 'Unknown Asset';
+
+                    const qty = h.quantity;
+                    const price = h.institution_price;
+                    const value = h.institution_value;
+                    const cost = (h.cost_basis || price) * qty; 
+
+                    totalCost += cost;
+                    totalValue += value;
+
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="px-6 py-4 whitespace-nowrap">
+                            <div class="text-sm font-bold text-slate-900">${symbol}</div>
+                            <div class="text-sm text-slate-500">${name}</div>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm text-slate-900">${qty.toFixed(2)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm text-slate-900">${formatter.format(price)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-bold text-slate-900">${formatter.format(value)}</td>
+                    `;
+                    list.appendChild(row);
+                });
+
+                document.getElementById('inv-cost').innerText = formatter.format(totalCost);
+                document.getElementById('inv-value').innerText = formatter.format(totalValue);
+
+                const totalReturn = totalValue - totalCost;
+                const returnEl = document.getElementById('inv-return');
+                returnEl.innerText = formatter.format(totalReturn);
+                returnEl.className = `text-2xl font-bold mt-1 ${totalReturn >= 0 ? 'text-emerald-600' : 'text-red-600'}`;
+
+            } catch (error) {
+                logStatus(`Error fetching investments: ${error.message}`, true);
+            }
+        }
+
+        async function fetchAndRenderBudgets(transactions) {
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/budgets`);
+                const budgets = await response.json();
+                
+                const categorySpend = {};
+                transactions.forEach(t => {
+                    if (t.amount > 0 && t.personal_finance_category) {
+                        const cat = t.personal_finance_category.primary;
+                        categorySpend[cat] = (categorySpend[cat] || 0) + t.amount;
+                    }
+                });
+
+                const list = document.getElementById('budget-list');
+                list.innerHTML = '';
+
+                budgets.forEach(b => {
+                    const limit = parseFloat(b.monthly_limit);
+                    const spent = categorySpend[b.category] || 0; 
+                    const percent = Math.min((spent / limit) * 100, 100);
+                    
+                    let barColor = 'bg-emerald-500';
+                    if (percent >= 100) barColor = 'bg-red-500';
+                    else if (percent >= 75) barColor = 'bg-yellow-400';
+
+                    const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+                    const cleanCategoryName = b.category.replace(/_/g, ' ');
+
+                    const card = document.createElement('div');
+                    card.className = 'bg-white p-6 rounded-xl border border-slate-200 shadow-sm';
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                <h4 class="text-sm font-bold text-slate-900">${cleanCategoryName}</h4>
+                                <p class="text-xs text-slate-500">${formatter.format(spent)} spent of ${formatter.format(limit)}</p>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <span class="text-sm font-bold ${percent >= 100 ? 'text-red-600' : 'text-slate-700'}">${percent.toFixed(0)}%</span>
+                                <div class="flex gap-1 border-l pl-3 border-slate-200">
+                                    <button onclick="editBudget('${b.category}', ${limit})" class="text-slate-400 hover:text-blue-600 transition-colors">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                                    </button>
+                                    <button onclick="deleteBudget('${b.category}')" class="text-slate-400 hover:text-red-600 transition-colors">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="w-full bg-slate-100 rounded-full h-2.5 mt-2">
+                            <div class="${barColor} h-2.5 rounded-full transition-all duration-500" style="width: ${percent}%"></div>
+                        </div>
+                    `;
+                    list.appendChild(card);
+                });
+            } catch (error) {
+                logStatus(`Error rendering budgets: ${error.message}`, true);
+            }
+        }
+
+        window.editBudget = function(category, currentLimit) {
+            document.getElementById('budget-category').value = category;
+            document.getElementById('budget-limit').value = currentLimit;
+            window.scrollTo({ top: document.getElementById('view-budget').offsetTop, behavior: 'smooth' });
+        };
+
+        window.deleteBudget = async function(category) {
+            const cleanName = category.replace(/_/g, ' ');
+            if(!confirm(`Are you sure you want to delete the budget for ${cleanName}?`)) return;
+            try {
+                const response = await fetch(`${BACKEND_URL}/api/budgets/${category}`, { method: 'DELETE' });
+                if (!response.ok) throw new Error('Failed to delete budget');
+                fetchAndRenderBudgets(cachedTransactions);
+            } catch (error) {
+                logStatus(`Error deleting budget: ${error.message}`, true);
+            }
+        };
+
+        function buildWaterfallChart(transactions) {
+            let totalIncome = 0; let totalExpenses = 0;
+            transactions.forEach(t => {
+                if (t.amount < 0) totalIncome += Math.abs(t.amount);
+                else if (t.amount > 0) totalExpenses += t.amount;
+            });
+            const netSavings = totalIncome - totalExpenses;
+            const incomeBar = [0, totalIncome];
+            const expenseBar = [totalIncome - totalExpenses, totalIncome]; 
+            const savingsBar = [0, netSavings];
+
+            const ctx = document.getElementById('waterfallChart').getContext('2d');
+            if (waterfallInstance) waterfallInstance.destroy();
+
+            waterfallInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Total Income', 'Expenses', 'Net Savings'],
+                    datasets: [{
+                        label: 'Cash Flow',
+                        data: [incomeBar, expenseBar, savingsBar],
+                        backgroundColor: [
+                            'rgba(16, 185, 129, 0.8)',
+                            'rgba(239, 68, 68, 0.8)',
+                            netSavings >= 0 ? 'rgba(59, 130, 246, 0.8)' : 'rgba(239, 68, 68, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgb(16, 185, 129)', 
+                            'rgb(239, 68, 68)', 
+                            netSavings >= 0 ? 'rgb(59, 130, 246)' : 'rgb(239, 68, 68)'
+                        ],
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(context) { return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(context.raw[1] - context.raw[0]); } } } }
+                }
+            });
+        }
+
+        function buildSpendingChart(transactions) {
+            const spendByDate = {};
+            transactions.forEach(t => { if (t.amount > 0) spendByDate[t.date] = (spendByDate[t.date] || 0) + t.amount; });
+            const sortedDates = Object.keys(spendByDate).sort();
+            const amounts = sortedDates.map(date => spendByDate[date]);
+
+            const ctx = document.getElementById('spendingChart').getContext('2d');
+            if (chartInstance) chartInstance.destroy();
+            chartInstance = new Chart(ctx, { type: 'line', data: { labels: sortedDates, datasets: [{ label: 'Daily Spending', data: amounts, borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.1)', borderWidth: 2, fill: true, tension: 0.4 }] } });
+        }
+
+        function findSubscriptions(transactions) {
+            const list = document.getElementById('subscriptions-list');
+            list.innerHTML = ''; 
+            const potentialSubs = transactions.filter(t => t.amount > 0 && t.amount < 100);
+            const displayList = potentialSubs.slice(0, 4); 
+            displayList.forEach(sub => {
+                const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+                const item = document.createElement('div');
+                item.className = 'py-4 flex justify-between items-center';
+                item.innerHTML = `<div><h4 class="text-sm font-bold text-slate-900">${sub.name}</h4><p class="text-xs text-slate-500">${sub.date}</p></div><div class="text-sm font-bold text-slate-900">${formatter.format(sub.amount)}</div>`;
+                list.appendChild(item);
+            });
+        }
+
+        document.getElementById('budget-form').addEventListener('submit', async (e) => {
+            e.preventDefault(); 
+            
+            const category = document.getElementById('budget-category').value;
+            const limit = document.getElementById('budget-limit').value;
+
+            try {
+                logStatus(`Saving budget for ${category}...`);
+                const response = await fetch(`${BACKEND_URL}/api/budgets`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ category: category, monthly_limit: limit })
+                });
+
+                if (!response.ok) throw new Error('Failed to save budget to database');
+                
+                document.getElementById('budget-limit').value = '';
+                fetchAndRenderBudgets(cachedTransactions);
+            } catch (error) {
+                logStatus(`Error saving budget: ${error.message}`, true);
+            }
+        });
+
+        window.onload = () => initializePlaid();
+    </script>
+</body>
+</html>
