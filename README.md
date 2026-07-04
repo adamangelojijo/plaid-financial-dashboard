@@ -1,4 +1,4 @@
-# Open-Source Financial Dashboard
+# Plaid Financial Dashboard
 
 A full-stack Node.js, Express, and PostgreSQL dashboard integrating with the Plaid API to fetch real-time financial data. Features include net worth calculation, spending trend charts, dynamic budget tracking, and investment portfolio ROI.
 
